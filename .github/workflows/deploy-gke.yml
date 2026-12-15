@@ -1,4 +1,4 @@
-name: Deploy Java App to GKE
+name: Deploy to GKE
 
 on:
   push:
@@ -7,11 +7,8 @@ on:
 
 env:
   PROJECT_ID: decent-craft-511710-k2
-  GAR_LOCATION: us-central1
-  REPOSITORY: java-repo
-  IMAGE: java-app
-  GKE_CLUSTER: mssrpgdccluster
-  GKE_LOCATION: us-central1
+  CLUSTER_NAME: mssrpgdccluster
+  CLUSTER_LOCATION: us-central1
 
 jobs:
   deploy:
@@ -22,46 +19,18 @@ jobs:
       id-token: write
 
     steps:
-      - name: Checkout Source
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Authenticate to GCP
-        uses: google-github-actions/auth@v2
+      - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
 
-      - name: Setup Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
+      - uses: google-github-actions/setup-gcloud@v2
 
-      - name: Configure Docker
-        run: |
-          gcloud auth configure-docker us-central1-docker.pkg.dev
-
-      - name: Build Docker Image
-        run: |
-          docker build \
-          -t us-central1-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE}:${{ github.sha }} \
-          .
-
-      - name: Push Docker Image
-        run: |
-          docker push \
-          us-central1-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE}:${{ github.sha }}
-
-      - name: Connect to GKE
-        uses: google-github-actions/get-gke-credentials@v2
+      - uses: google-github-actions/get-gke-credentials@v2
         with:
-          cluster_name: ${{ env.GKE_CLUSTER }}
-          location: ${{ env.GKE_LOCATION }}
+          cluster_name: ${{ env.CLUSTER_NAME }}
+          location: ${{ env.CLUSTER_LOCATION }}
 
-      - name: Deploy to GKE
-        run: |
-          kubectl apply -f k8s/service.yaml
-
-          sed -e "s|IMAGE_PLACEHOLDER|us-central1-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/${IMAGE}:${{ github.sha }}|g" \
-          k8s/deployment.yaml > deploy.yaml
-
-          kubectl apply -f deploy.yaml
-
-          kubectl rollout status deployment/java-app
+      - run: kubectl get nodes
