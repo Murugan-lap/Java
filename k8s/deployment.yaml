@@ -2,10 +2,8 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: java-app
-  labels:
-    app: java-app
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: java-app
@@ -16,7 +14,6 @@ spec:
     spec:
       containers:
       - name: java-app
-        image: us-central1-docker.pkg.dev/decent-craft-511710-k2/java-repo/java-app:latest
-        imagePullPolicy: Always
+        image: IMAGE_PLACEHOLDER
         ports:
         - containerPort: 8080
