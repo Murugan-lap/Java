@@ -1,4 +1,4 @@
-name: Deploy to GKE
+name: Deploy Java App to GKE
 
 on:
   push:
@@ -7,6 +7,9 @@ on:
 
 env:
   PROJECT_ID: decent-craft-511710-k2
+  GAR_LOCATION: us-central1
+  REPOSITORY: java-repo
+  IMAGE: java-app
   CLUSTER_NAME: mssrpgdccluster
   CLUSTER_LOCATION: us-central1
 
@@ -28,9 +31,29 @@ jobs:
 
       - uses: google-github-actions/setup-gcloud@v2
 
+      - name: Configure Docker
+        run: |
+          gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+
+      - name: Build Docker Image
+        run: |
+          docker build -t us-central1-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/$IMAGE:${{ github.sha }} .
+
+      - name: Push Docker Image
+        run: |
+          docker push us-central1-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/$IMAGE:${{ github.sha }}
+
       - uses: google-github-actions/get-gke-credentials@v2
         with:
           cluster_name: ${{ env.CLUSTER_NAME }}
           location: ${{ env.CLUSTER_LOCATION }}
 
-      - run: kubectl get nodes
+      - name: Deploy
+        run: |
+          sed "s|IMAGE_PLACEHOLDER|us-central1-docker.pkg.dev/$PROJECT_ID/$REPOSITORY/$IMAGE:${{ github.sha }}|g" \
+          k8s/deployment.yaml > deploy.yaml
+
+          kubectl apply -f deploy.yaml
+          kubectl apply -f k8s/service.yaml
+
+          kubectl rollout status deployment/java-app
